@@ -380,7 +380,8 @@
         #ld,
         #pq,
         #tx,
-        #jn {
+        #jn,
+        #ckey {
             position: fixed;
             inset: 0;
             background: rgba(0, 0, 0, .45);
@@ -393,14 +394,16 @@
         #ld.hide,
         #pq.hide,
         #tx.hide,
-        #jn.hide {
+        #jn.hide,
+        #ckey.hide {
             display: none
         }
 
         #ld>div,
         #pq>div,
         #tx>div,
-        #jn>div {
+        #jn>div,
+        #ckey>div {
             background: var(--sf);
             border: 1px solid var(--bd);
             border-radius: 12px;
@@ -445,8 +448,9 @@
     <header>
         <h1>📊 Data Explorer</h1>
         <input type="file" id="f" class="hide"><button class="p" onclick="f.click()">Buka file</button>
-        <input type="file" id="jf" class="hide"><button id="jbtn" class="hide" onclick="openJoin()">+ Join
+        <input type="file" id="jf" multiple class="hide"><button id="jbtn" class="hide" onclick="openJoin()">+ Join
             Master</button>
+        <button id="kbtn" class="hide" onclick="openColModal()">+ Kolom Baru</button>
         <select id="sheet" class="hide"></select><span id="info" class="mu"></span>
     </header>
     <main>
@@ -515,6 +519,15 @@
                 <div id="fp"></div>
                 <div class="w">
                     <table id="gt"></table>
+                </div>
+                <div class="bar" style="margin-top:8px"><button onclick="pvPg(-1)">‹</button><span id="ppi"></span><button
+                        onclick="pvPg(1)">›</button>
+                    <select id="pps" onchange="if(PV){PV.page=0;pvRender()}">
+                        <option>100</option>
+                        <option selected>500</option>
+                        <option>1000</option>
+                        <option>5000</option>
+                    </select>
                 </div>
             </section>
             <section id="t-ch" class="hide">
@@ -613,36 +626,48 @@
         </div>
     </div>
     <div id="jn" class="hide">
-        <div style="width:min(680px,94vw);max-height:90vh;overflow:auto">
-            <b style="font-size:16px">Join dengan Data Master</b>
+        <div style="width:min(760px,95vw);max-height:90vh;overflow:auto">
+            <b style="font-size:16px">Join dengan Data Master (bisa lebih dari 1)</b>
             <div class="bar" style="margin:8px 0">
-                <button class="p" onclick="$('#jf').click()">Pilih file master</button>
-                <select id="jnsh" class="hide" onchange="jnUseSheet(this.value)"></select>
-                <span id="jnh" class="mu">Pilih file CSV, TXT, Excel, Parquet, atau JSON sebagai master.</span>
+                <button class="p" onclick="$('#jf').click()">+ Tambah file master</button>
+                <span class="mu">Bisa pilih beberapa file sekaligus (CSV, TXT, Excel, Parquet, JSON).</span>
             </div>
-            <div id="jnc" class="hide">
-                <div class="bar" style="margin:6px 0">
-                    <b>Key Data Utama</b> <select id="jnk1" onchange="jnStat()"></select>
-                    <b>Key Master</b> <select id="jnk2" onchange="jnStat()"></select>
-                    <b>Tipe</b> <select id="jnt" onchange="jnStat()">
-                        <option value="left">Left Join (semua data utama)</option>
-                        <option value="inner">Inner Join (hanya yang cocok)</option>
-                    </select>
-                </div>
-                <div class="bar" style="margin:6px 0">
-                    <label><input type="checkbox" id="jn0" checked onchange="jnStat()"> Abaikan nol di depan (00123 =
-                        123)</label>
-                    <label><input type="checkbox" id="jncase" onchange="jnStat()"> Abaikan huruf besar/kecil</label>
-                </div>
-                <div id="jnst" class="st" style="margin:6px 0"></div>
-                <b>Kolom dari Master yang ditambahkan</b>
-                <div class="bar" style="margin:6px 0"><button onclick="jnAll(1)">Pilih semua</button><button
-                        onclick="jnAll(0)">Kosongkan</button></div>
-                <div class="cols" id="jncols" style="max-height:160px"></div>
-            </div>
+            <div id="jnlist" style="max-height:56vh;overflow:auto"></div>
             <div class="bar" style="margin:14px 0 0;justify-content:flex-end">
                 <button onclick="$('#jn').classList.add('hide')">Batal</button>
-                <button id="jngo" class="p hide" onclick="jnApply()">Terapkan Join</button>
+                <button id="jngo" class="p hide" onclick="jnApplyAll()">Terapkan Semua Join</button>
+            </div>
+        </div>
+    </div>
+    <div id="ckey" class="hide">
+        <div style="width:min(640px,94vw);max-height:90vh;overflow:auto">
+            <b style="font-size:16px">Buat Kolom Baru (Gabungan / Key)</b>
+            <div class="bar" style="margin:10px 0 6px">
+                <b>Nama kolom</b> <input id="ckn" placeholder="mis. composite_key" size="24" oninput="ckPrev()">
+                <b>Pemisah</b>
+                <select id="cks" onchange="$('#cksc').classList.toggle('hide',this.value!=='custom');ckPrev()">
+                    <option value="">Tanpa pemisah</option>
+                    <option value="-">-</option>
+                    <option value="_">_</option>
+                    <option value="|">|</option>
+                    <option value="/">/</option>
+                    <option value=" ">Spasi</option>
+                    <option value="custom">Lainnya...</option>
+                </select>
+                <input id="cksc" size="5" placeholder="teks" class="hide" oninput="ckPrev()">
+            </div>
+            <div class="bar" style="margin:6px 0">
+                <b>Tambah kolom:</b> <select id="ckadd"></select><button onclick="ckAddCol()">+ Tambah</button>
+                <label><input type="checkbox" id="ck0" onchange="ckPrev()"> Hapus nol di depan tiap bagian</label>
+            </div>
+            <div id="cklist" style="margin:6px 0"></div>
+            <div class="mu" style="margin:8px 0 4px">Pratinjau 3 baris pertama:</div>
+            <div class="w" style="max-height:150px">
+                <table id="ckp"></table>
+            </div>
+            <div class="bar" style="margin:14px 0 0;justify-content:flex-end">
+                <button onclick="$('#ckey').classList.add('hide')">Batal</button>
+                <button class="p" onclick="ckApply()">Buat Kolom</button>
             </div>
         </div>
     </div>
@@ -813,45 +838,38 @@
             const wb = XLSX.read(buf, { type: 'array', cellDates: true }), o = {}; wb.SheetNames.forEach(s => o[s] = norm(XLSX.utils.sheet_to_json(wb.Sheets[s], { defval: null, raw: true }))); return o
         }
         function fillSel(el, names, sel) { el.innerHTML = names.map(n => `<option>${esc(n)}</option>`).join(''); if (sel) el.value = sel }
-        let JN = null;
+        let JNS = [];
         function openJoin() {
             if (!D.cols.length) return;
-            $('#jn').classList.remove('hide');
-            if (JN && JN.cur) { fillSel($('#jnk1'), D.cols, $('#jnk1').value); jnStat(); }
+            jnRender(); $('#jn').classList.remove('hide');
         }
-        async function loadMaster(file) {
-            LD('Membaca file master...', 0); await tick();
-            try {
-                const sh = await readF(file); PQM = null; TXM = null;
-                const names = Object.keys(sh);
-                JN = { name: file.name, sh, cur: null, sel: new Set() };
-                fillSel($('#jnsh'), names); $('#jnsh').classList.toggle('hide', names.length < 2);
-                jnUseSheet(names[0]);
-                $('#jnc').classList.remove('hide'); $('#jngo').classList.remove('hide');
-            } catch (e) {
-                if (e.message !== 'Dibatalkan') alert('Gagal membaca file master: ' + e.message);
-            } finally { LX(); $('#jf').value = ''; }
-        }
-        function jnUseSheet(n) {
-            const m = JN.cur = JN.sh[n];
-            $('#jnh').textContent = `${JN.name} · ${m.rows.length.toLocaleString('id')} baris · ${m.cols.length} kolom`;
-            fillSel($('#jnk1'), D.cols); fillSel($('#jnk2'), m.cols);
-            const normName = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-            let matchedKey = null;
-            for (const c1 of D.cols) {
-                const n1 = normName(c1);
-                const c2 = m.cols.find(x => normName(x) === n1);
-                if (c2) { $('#jnk1').value = c1; $('#jnk2').value = c2; matchedKey = c2; break; }
+        async function loadMasters(files) {
+            if (!files || !files.length) return;
+            for (const file of files) {
+                LD(`Membaca master ${file.name}...`, 0); await tick();
+                try {
+                    const sh = await readF(file); PQM = null; TXM = null;
+                    const names = Object.keys(sh), curName = names[0];
+                    const item = { name: file.name, sh, sheet: curName, k1: D.cols[0], k2: sh[curName].cols[0], type: 'left', tz: true, ic: false, sel: new Set() };
+                    jnAutoPick(item);
+                    JNS.push(item);
+                } catch (e) {
+                    if (e.message !== 'Dibatalkan') alert(`Gagal membaca ${file.name}: ` + e.message);
+                }
             }
-            const k2 = matchedKey || m.cols[0];
-            JN.sel = new Set(m.cols.filter(c => c !== k2));
-            jnRenderCols(); jnStat();
+            LX(); $('#jf').value = ''; jnRender();
         }
-        function jnRenderCols() {
-            $('#jncols').innerHTML = JN.cur.cols.map((c, i) => `<label><input type="checkbox" ${JN.sel.has(c) ? 'checked' : ''} onchange="jnTog(${i},this.checked)">${esc(c)}</label>`).join('');
+        function jnAutoPick(item) {
+            const m = item.sh[item.sheet], normName = s => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+            const allMainCols = [...D.cols, ...JNS.flatMap(x => x === item ? [] : [...x.sel])];
+            let matched = null;
+            for (const c1 of allMainCols) {
+                const n1 = normName(c1), c2 = m.cols.find(x => normName(x) === n1);
+                if (c2) { item.k1 = c1; item.k2 = c2; matched = c2; break; }
+            }
+            if (!matched) { item.k1 = allMainCols[0] || ''; item.k2 = m.cols[0] || ''; }
+            item.sel = new Set(m.cols.filter(c => c !== item.k2));
         }
-        function jnTog(i, ch) { const c = JN.cur.cols[i]; ch ? JN.sel.add(c) : JN.sel.delete(c); }
-        function jnAll(v) { JN.sel = v ? new Set(JN.cur.cols) : new Set(); jnRenderCols(); }
         function jnKey(v, trimZero, ignoreCase) {
             if (em(v)) return null;
             let s = fmt(v).trim();
@@ -859,57 +877,137 @@
             if (ignoreCase) s = s.toLowerCase();
             return s;
         }
-        function jnBuildMap() {
-            const k2 = $('#jnk2').value, tz = $('#jn0').checked, ic = $('#jncase').checked, map = new Map();
-            for (const r of JN.cur.rows) {
-                const k = jnKey(r[k2], tz, ic);
-                if (k !== null && !map.has(k)) map.set(k, r);
-            }
+        function jnBuildMap(item) {
+            const m = item.sh[item.sheet], map = new Map();
+            for (const r of m.rows) { const k = jnKey(r[item.k2], item.tz, item.ic); if (k !== null && !map.has(k)) map.set(k, r); }
             return map;
         }
-        function jnStat() {
-            if (!JN || !JN.cur) return;
-            const k1 = $('#jnk1').value, tz = $('#jn0').checked, ic = $('#jncase').checked, map = jnBuildMap();
+        function jnStatText(item) {
+            const map = jnBuildMap(item);
+            if (!D.cols.includes(item.k1)) return `Key "${esc(item.k1)}" dari master sebelumnya · Master unik: <b>${map.size.toLocaleString('id')}</b>`;
             let hit = 0; const lim = Math.min(D.rows.length, 50000);
-            for (let i = 0; i < lim; i++) { const k = jnKey(D.rows[i][k1], tz, ic); if (k !== null && map.has(k)) hit++; }
+            for (let i = 0; i < lim; i++) { const k = jnKey(D.rows[i][item.k1], item.tz, item.ic); if (k !== null && map.has(k)) hit++; }
             const pct = lim ? (hit / lim * 100).toFixed(1) : '0.0';
-            $('#jnst').innerHTML = `<span>Kecocokan${D.rows.length > lim ? ' (sampel 50 rb baris)' : ''}: <b>${hit.toLocaleString('id')}</b> dari <b>${lim.toLocaleString('id')}</b> baris (${pct}%)</span><span>Master unik: <b>${map.size.toLocaleString('id')}</b></span>`;
+            return `Kecocokan${D.rows.length > lim ? ' (sampel 50 rb)' : ''}: <b>${hit.toLocaleString('id')}</b>/${lim.toLocaleString('id')} (${pct}%) · Master unik: <b>${map.size.toLocaleString('id')}</b>`;
         }
-        async function jnApply() {
-            if (!JN || !JN.cur) return;
-            const addCols = JN.cur.cols.filter(c => JN.sel.has(c));
-            if (!addCols.length) return alert('Pilih minimal satu kolom dari master.');
-            $('#jn').classList.add('hide'); LD('Menggabungkan data...', 0); await tick();
-            const k1 = $('#jnk1').value, tz = $('#jn0').checked, ic = $('#jncase').checked, inner = $('#jnt').value === 'inner';
-            const map = jnBuildMap(), used = new Set(D.cols);
-            const mapped = addCols.map(c => {
-                let out = c;
-                if (used.has(out)) { let idx = 1; while (used.has(idx === 1 ? `${c} (master)` : `${c} (master ${idx})`)) idx++; out = idx === 1 ? `${c} (master)` : `${c} (master ${idx})`; }
-                used.add(out); return { src: c, out };
-            });
-            const newRows = []; let hit = 0;
-            for (let i = 0; i < D.rows.length; i++) {
-                if (i && i % 25000 === 0) { LD(`Menggabungkan... ${Math.round(i / D.rows.length * 100)}%`, i / D.rows.length * 100); await tick(); }
-                const r = D.rows[i], k = jnKey(r[k1], tz, ic), mr = k !== null ? map.get(k) : null;
-                if (mr) hit++; else if (inner) continue;
-                const nr = { ...r };
-                for (const m of mapped) nr[m.out] = mr ? (mr[m.src] ?? null) : null;
-                newRows.push(nr);
+        function jnTogCol(idx, ci, ch) {
+            const it = JNS[idx], c = it.sh[it.sheet].cols[ci];
+            ch ? it.sel.add(c) : it.sel.delete(c);
+            const cnt = document.getElementById('jncnt' + idx);
+            if (cnt) cnt.textContent = `(${it.sel.size}/${it.sh[it.sheet].cols.length})`;
+        }
+        function jnRender() {
+            $('#jngo').classList.toggle('hide', !JNS.length);
+            $('#jngo').textContent = `Terapkan Semua Join (${JNS.length})`;
+            if (!JNS.length) { $('#jnlist').innerHTML = '<div class="mu" style="padding:12px 0">Belum ada file master ditambahkan. Klik "+ Tambah file master" di atas.</div>'; return; }
+            $('#jnlist').innerHTML = JNS.map((it, idx) => {
+                const shNames = Object.keys(it.sh), m = it.sh[it.sheet];
+                const availMain = [...new Set([...D.cols, ...JNS.slice(0, idx).flatMap(x => [...x.sel])])];
+                return `<div class="card">
+                    <div class="bar" style="justify-content:space-between;margin-bottom:6px">
+                        <span><b>#${idx + 1} ${esc(it.name)}</b> <span class="mu">(${m.rows.length.toLocaleString('id')} baris · ${m.cols.length} kolom)</span></span>
+                        <span class="bar" style="margin:0">${shNames.length > 1 ? `<select onchange="JNS[${idx}].sheet=this.value;jnAutoPick(JNS[${idx}]);jnRender()">${shNames.map(s => `<option${s === it.sheet ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>` : ''}<button onclick="JNS.splice(${idx},1);jnRender()">✕ Hapus</button></span>
+                    </div>
+                    <div class="bar" style="margin:4px 0">
+                        <b>Key Utama</b> <select onchange="JNS[${idx}].k1=this.value;jnRender()">${availMain.map(c => `<option${c === it.k1 ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
+                        <b>Key Master</b> <select onchange="JNS[${idx}].k2=this.value;jnRender()">${m.cols.map(c => `<option${c === it.k2 ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>
+                        <b>Tipe</b> <select onchange="JNS[${idx}].type=this.value"><option value="left"${it.type === 'left' ? ' selected' : ''}>Left Join</option><option value="inner"${it.type === 'inner' ? ' selected' : ''}>Inner Join</option></select>
+                    </div>
+                    <div class="bar" style="margin:4px 0">
+                        <label><input type="checkbox" ${it.tz ? 'checked' : ''} onchange="JNS[${idx}].tz=this.checked;jnRender()"> Abaikan nol di depan</label>
+                        <label><input type="checkbox" ${it.ic ? 'checked' : ''} onchange="JNS[${idx}].ic=this.checked;jnRender()"> Abaikan huruf besar/kecil</label>
+                        <span class="mu">${jnStatText(it)}</span>
+                    </div>
+                    <div class="bar" style="margin:6px 0 2px"><b>Kolom diambil <span id="jncnt${idx}">(${it.sel.size}/${m.cols.length})</span>:</b> <button onclick="JNS[${idx}].sel=new Set(JNS[${idx}].sh[JNS[${idx}].sheet].cols);jnRender()">Semua</button><button onclick="JNS[${idx}].sel=new Set();jnRender()">Kosongkan</button></div>
+                    <div class="cols" style="max-height:100px">${m.cols.map((c, ci) => `<label><input type="checkbox" ${it.sel.has(c) ? 'checked' : ''} onchange="jnTogCol(${idx},${ci},this.checked)">${esc(c)}</label>`).join('')}</div>
+                </div>`;
+            }).join('');
+        }
+        async function jnApplyAll() {
+            if (!JNS.length) return;
+            for (let idx = 0; idx < JNS.length; idx++) if (!JNS[idx].sel.size) return alert(`Pilih minimal satu kolom untuk master #${idx + 1} (${JNS[idx].name}).`);
+            $('#jn').classList.add('hide'); LD('Menggabungkan data master...', 0); await tick();
+            const summaryParts = [];
+            for (let idx = 0; idx < JNS.length; idx++) {
+                const it = JNS[idx], m = it.sh[it.sheet], addCols = m.cols.filter(c => it.sel.has(c));
+                const map = jnBuildMap(it), used = new Set(D.cols), inner = it.type === 'inner';
+                const mapped = addCols.map(c => {
+                    let out = c;
+                    if (used.has(out)) { let k = 1; while (used.has(k === 1 ? `${c} (master)` : `${c} (master ${k})`)) k++; out = k === 1 ? `${c} (master)` : `${c} (master ${k})`; }
+                    used.add(out); return { src: c, out };
+                });
+                const newRows = []; let hit = 0;
+                for (let i = 0; i < D.rows.length; i++) {
+                    if (i && i % 25000 === 0) { LD(`Master #${idx + 1}/${JNS.length}: ${Math.round(i / D.rows.length * 100)}%`, i / D.rows.length * 100); await tick(); }
+                    const r = D.rows[i], k = jnKey(r[it.k1], it.tz, it.ic), mr = k !== null ? map.get(k) : null;
+                    if (mr) hit++; else if (inner) continue;
+                    const nr = { ...r };
+                    for (const mp of mapped) nr[mp.out] = mr ? (mr[mp.src] ?? null) : null;
+                    newRows.push(nr);
+                }
+                D = { cols: [...D.cols, ...mapped.map(mp => mp.out)], rows: newRows };
+                summaryParts.push(`${it.name} (${hit.toLocaleString('id')} cocok)`);
             }
-            D = { cols: [...D.cols, ...mapped.map(m => m.out)], rows: newRows };
+            const curSh = $('#sheet').value || Object.keys(SH)[0];
+            if (curSh) SH[curSh] = D;
+            JNS = []; use(curSh);
+            $('#info').textContent += ` + Join ${summaryParts.join(', ')}`;
+            LX();
+        }
+        let CKC = [];
+        function openColModal() {
+            if (!D.cols.length) return;
+            $('#ckn').value = ''; $('#cks').value = '-'; $('#cksc').classList.add('hide'); $('#cksc').value = ''; $('#ck0').checked = false;
+            fillSel($('#ckadd'), D.cols); CKC = []; ckRender(); $('#ckey').classList.remove('hide');
+        }
+        function ckAddCol() { const c = $('#ckadd').value; if (c) { CKC.push(c); ckRender(); } }
+        function ckMv(i, d) { const j = i + d; if (j < 0 || j >= CKC.length) return;[CKC[i], CKC[j]] = [CKC[j], CKC[i]]; ckRender(); }
+        function ckSep() { const v = $('#cks').value; return v === 'custom' ? $('#cksc').value : v; }
+        function ckVal(r, sep, tz) {
+            const parts = CKC.map(c => {
+                const v = r[c]; if (em(v)) return '';
+                let s = fmt(v).trim();
+                if (tz && /^\d+$/.test(s)) s = s.replace(/^0+(?=\d)/, '');
+                return s;
+            });
+            return parts.every(p => p === '') ? null : parts.join(sep);
+        }
+        function ckRender() {
+            $('#cklist').innerHTML = CKC.length ? CKC.map((c, i) => `<span class="chip">${esc(c)}${CKC.length > 1 ? `<button onclick="ckMv(${i},-1)">‹</button><button onclick="ckMv(${i},1)">›</button>` : ''}<button onclick="CKC.splice(${i},1);ckRender()">✕</button></span>`).join('') : '<span class="mu">Pilih kolom di atas lalu klik "+ Tambah".</span>';
+            ckPrev();
+        }
+        function ckPrev() {
+            if (!CKC.length) { $('#ckp').innerHTML = ''; return; }
+            const sep = ckSep(), tz = $('#ck0').checked, name = $('#ckn').value.trim() || 'kolom_baru';
+            const sample = D.rows.slice(0, 3);
+            $('#ckp').innerHTML = '<thead><tr>' + CKC.map(c => `<th>${esc(c)}</th>`).join('') + `<th><b>${esc(name)}</b></th></tr></thead><tbody>` +
+                sample.map(r => '<tr>' + CKC.map(c => `<td>${esc(fmt(r[c]))}</td>`).join('') + `<td><b>${esc(ckVal(r, sep, tz) ?? '')}</b></td></tr>`).join('') + '</tbody>';
+        }
+        async function ckApply() {
+            const name = $('#ckn').value.trim();
+            if (!name) return alert('Masukkan nama kolom baru.');
+            if (D.cols.includes(name)) return alert(`Kolom "${name}" sudah ada. Gunakan nama lain.`);
+            if (!CKC.length) return alert('Tambahkan minimal satu kolom untuk digabung.');
+            $('#ckey').classList.add('hide'); LD('Membuat kolom baru...', 0); await tick();
+            const sep = ckSep(), tz = $('#ck0').checked;
+            for (let i = 0; i < D.rows.length; i++) {
+                if (i && i % 25000 === 0) { LD(`Membuat kolom... ${Math.round(i / D.rows.length * 100)}%`, i / D.rows.length * 100); await tick(); }
+                D.rows[i][name] = ckVal(D.rows[i], sep, tz);
+            }
+            D.cols.push(name);
             const curSh = $('#sheet').value || Object.keys(SH)[0];
             if (curSh) SH[curSh] = D;
             use(curSh);
-            $('#info').textContent += ` + Join ${JN.name} (${hit.toLocaleString('id')} cocok)`;
+            $('#info').textContent += ` + Kolom "${name}"`;
             LX();
         }
         async function load(file) {
             $('#info').textContent = 'Membaca ' + file.name + '...'; LD('Membaca file...', 0); await tick();
-            try { SH = await readF(file); const n = Object.keys(SH); fillSel($('#sheet'), n); $('#sheet').classList.toggle('hide', n.length < 2); LD('Menyiapkan tampilan...'); await tick(); use(n[0]); $('#info').textContent = file.name + (PQM ? ` · dimuat ${PQM.got.toLocaleString('id')} dari ${PQM.total.toLocaleString('id')} baris` : TXM ? ` · pemisah: ${TXM}` : ''); PQM = null; TXM = null; FN = file.name.replace(/\.[^.]+$/, ''); $('#drop').classList.add('hide'); $('#app').classList.remove('hide'); $('#jbtn').classList.remove('hide') }
+            try { SH = await readF(file); JNS = []; const n = Object.keys(SH); fillSel($('#sheet'), n); $('#sheet').classList.toggle('hide', n.length < 2); LD('Menyiapkan tampilan...'); await tick(); use(n[0]); $('#info').textContent = file.name + (PQM ? ` · dimuat ${PQM.got.toLocaleString('id')} dari ${PQM.total.toLocaleString('id')} baris` : TXM ? ` · pemisah: ${TXM}` : ''); PQM = null; TXM = null; FN = file.name.replace(/\.[^.]+$/, ''); $('#drop').classList.add('hide'); $('#app').classList.remove('hide'); $('#jbtn').classList.remove('hide'); $('#kbtn').classList.remove('hide') }
             catch (e) { $('#info').textContent = 'Gagal membaca file: ' + e.message; if (e.message !== 'Dibatalkan') alert('Gagal membaca file: ' + e.message) } finally { LX() }
         }
         function use(n) {
-            D = SH[n]; filters = []; sort = { c: null, d: 1 }; sc = null; page = 0; $('#q').value = '';
+            D = SH[n]; filters = []; sort = { c: null, d: 1 }; sc = null; page = 0; PV = null; $('#q').value = '';
             fillSel($('#fc'), D.cols); fillSel($('#fo'), OPS); dlist(); chInit(); P = { f: [], c: [], r: [], v: [], o: P ? P.o : { tr: 1, tc: 1, sub: 1, heat: 0, dec: 2, sort: 'az' } }; $('#fp').innerHTML = ''; tabs(); show('data'); apply()
         }
         const TB = [['data', 'Data'], ['sum', 'Ringkasan'], ['grp', 'Pivot'], ['ch', 'Chart']];
@@ -993,8 +1091,13 @@
         function aoa(s) {
             if (s === 'd') return [D.cols, ...view.map(r => D.cols.map(c => r[c] ?? null))];
             if (s === 'p') {
-                const t = $('#gt'), g = tbl2d(t), h = t.tHead ? t.tHead.rows.length : 0, nR = [...t.querySelectorAll('tbody tr:first-child td')].filter(c => !c.classList.contains('n')).length; let pr = null;
-                for (let y = h; y < g.length; y++) { if (t.rows[y].className) continue; if (pr) for (let j = 0; j < nR; j++)if (g[y][j] === '') g[y][j] = pr[j]; pr = g[y] } return g
+                if (!PV || !PV.out.length) return [];
+                const t = $('#gt'), hg = t.tHead ? tbl2d({ rows: [...t.tHead.rows] }) : [];
+                const dec = +PV.o.dec;
+                return [...hg, ...PV.out.map(r => [
+                    ...Array.from({ length: PV.nR }, (_, j) => (r.c ? r.l[j] : r.fullL[j]) ?? ''),
+                    ...PV.leaves.map(([y, v], li) => { const x = r.v[li]; return x == null ? '' : +(v.s === 'n' ? x : x * 100).toFixed(dec); })
+                ])];
             }
             if (!CD) return []; const g = 1 + $('#cm').value / 100, f = q => g * (1 + (CM[q] || 0) / 100);
             return [[$('#cx').value, ...CD.ss.flatMap(q => [q + ' (asli)', q + ' (simulasi)'])], ...CD.xs.map((k, j) => [k, ...CD.ss.flatMap(q => [CD.b[q][j], CD.b[q][j] * f(q)])])]
@@ -1045,47 +1148,87 @@
             $('#zs').innerHTML = Object.keys(ZN).map(z => `<div class="z" ondragover="event.preventDefault();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="event.preventDefault();this.classList.remove('on');addZ('${z}',D.cols[+event.dataTransfer.getData('text/plain')])"><h4>${ZN[z]}</h4>` + P[z].map((x, i) => `<div class="zc"><b>${esc(x.c)}</b>` + (z === 'v' ? `<select onchange="setZ('v',${i},'a',this.value)">${opt(AG, x.a)}</select><select onchange="setZ('v',${i},'s',this.value)">${opt(SA, x.s)}</select>` : z === 'f' ? `<button onclick="fpick(${i})">▾ ${x.ex.size ? x.ex.size + ' disembunyi' : 'semua'}</button>` : `<select onchange="setZ('${z}',${i},'g',this.value)">${opt(GR, x.g)}</select>`) + (z === 'f' || P[z].length < 2 ? '' : `<button onclick="mvZ('${z}',${i},-1)">‹</button><button onclick="mvZ('${z}',${i},1)">›</button>`) + `<button onclick="delZ('${z}',${i})">✕</button></div>`).join('') + '</div>').join('');
             pvRun()
         }
+        let PV = null;
         function fpick(i) {
-            const x = P.f[i]; FV = [...new Set(D.rows.map(r => fmt(r[x.c])))].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).slice(0, 2000);
+            const x = P.f[i], st = new Set();
+            for (let k = 0; k < D.rows.length && st.size < 5000; k++) st.add(fmt(D.rows[k][x.c]));
+            FV = [...st].sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).slice(0, 2000);
             $('#fp').innerHTML = `<div class="card"><b>Filter ${esc(x.c)}</b> <button onclick="fall(${i},1)">Pilih semua</button><button onclick="fall(${i},0)">Kosongkan</button><button onclick="$('#fp').innerHTML=''">Tutup</button><br><input placeholder="Cari nilai..." oninput="fq(this.value)" size="22"> <button onclick="fonly(${i})">Hanya yang cocok</button><div class="cols" id="fcl">${FV.map((v, j) => `<label><input type="checkbox" ${x.ex.has(v) ? '' : 'checked'} onchange="ftog(${i},${j},this.checked)">${esc(v) || '(kosong)'}</label>`).join('')}</div></div>`
         }
         function ftog(i, j, ch) { ch ? P.f[i].ex.delete(FV[j]) : P.f[i].ex.add(FV[j]); pvUI() }
         function fall(i, a) { P.f[i].ex = a ? new Set() : new Set(FV); fpick(i); pvUI() }
         function gk(v, g) { if (em(v)) return '(kosong)'; if (g === 'a') return fmt(v); const d = v instanceof Date ? v : new Date(v); if (isNaN(d)) return fmt(v); const s = d.toISOString(); return g === 'y' ? s.slice(0, 4) : g === 'm' ? s.slice(0, 7) : s.slice(0, 10) }
-        function pvRun() {
+        function pvPg(d) { if (!PV) return; PV.page = Math.max(0, PV.page + d); pvRender() }
+        async function pvRun() {
             if (!P || !D.cols.length) return; const R = P.r, Cc = P.c, V = P.v, o = P.o;
-            if (!V.length) { $('#gt').innerHTML = '<tbody><tr><td class="mu">Tambahkan field ke Nilai (N), lalu ke Baris (B) dan/atau Kolom (K).</td></tr></tbody>'; $('#pinfo').textContent = ''; return }
-            const rows = view.filter(r => P.f.every(f => !f.ex.size || !f.ex.has(fmt(r[f.c])))), M = new Map(), rp = new Map(), cp = new Map(), add = (k, r) => { let a = M.get(k); if (!a) M.set(k, a = []); a.push(r) };
-            rows.forEach(r => {
-                const rl = R.map(x => gk(r[x.c], x.g)), cl = Cc.map(x => gk(r[x.c], x.g)), rk = rl.join(SEP), ck = cl.join(SEP); rp.set(rk, rl); cp.set(ck, cl);
-                const xs = ['R' + rk, '', ...(R.length > 1 ? ['S' + rl[0]] : [])], ys = [ck, '']; new Set(xs.flatMap(x => ys.map(y => x + S2 + y))).forEach(k => add(k, r))
-            });
-            const g = (x, y) => M.get(x + S2 + y), A = (v, rs) => {
-                if (!rs) return null; if (v.a === 'count') return rs.length; let n = 0, s = 0, mn = 1 / 0, mx = -1 / 0, cn = 0; const st = v.a === 'cd' ? new Set() : 0;
-                for (const r of rs) { const x = r[v.c]; if (em(x)) continue; cn++; if (st) st.add(fmt(x)); const y = num(x); if (y === y) { n++; s += y; if (y < mn) mn = y; if (y > mx) mx = y } }
-                return ({ sum: s, avg: n ? s / n : null, min: n ? mn : null, max: n ? mx : null, cd: st ? st.size : 0, cnt: cn })[v.a]
+            if (!V.length) { PV = null; $('#gt').innerHTML = '<tbody><tr><td class="mu">Tambahkan field ke Nilai (N), lalu ke Baris (B) dan/atau Kolom (K).</td></tr></tbody>'; $('#pinfo').textContent = ''; $('#ppi').textContent = ''; return }
+            const big = view.length > 50000;
+            if (big) { LD('Menghitung pivot...', 0); await tick(); }
+            const M = new Map(), rp = new Map(), cp = new Map(), hasF = P.f.length > 0;
+            const mkSlot = () => V.map(v => ({ cnt: 0, n: 0, s: 0, mn: 1 / 0, mx: -1 / 0, cn: 0, st: v.a === 'cd' ? new Set() : null }));
+            let rowCnt = 0;
+            for (let ri = 0; ri < view.length; ri++) {
+                if (big && ri && ri % 100000 === 0) { LD(`Menghitung pivot... ${Math.round(ri / view.length * 100)}%`, ri / view.length * 100); await tick(); }
+                const r = view[ri];
+                if (hasF && !P.f.every(f => !f.ex.size || !f.ex.has(fmt(r[f.c])))) continue;
+                rowCnt++;
+                const rl = R.map(x => gk(r[x.c], x.g)), cl = Cc.map(x => gk(r[x.c], x.g)), rk = rl.join(SEP), ck = cl.join(SEP);
+                if (!rp.has(rk)) rp.set(rk, rl);
+                if (!cp.has(ck)) cp.set(ck, cl);
+                const xs = R.length > 1 ? ['R' + rk, '', 'S' + rl[0]] : ['R' + rk, ''];
+                const ys = ck === '' ? [''] : [ck, ''];
+                for (let xi = 0; xi < xs.length; xi++) {
+                    const xk = xs[xi];
+                    for (let yi = 0; yi < ys.length; yi++) {
+                        const k = xk + S2 + ys[yi];
+                        let slot = M.get(k);
+                        if (!slot) { slot = mkSlot(); M.set(k, slot); }
+                        for (let vi = 0; vi < V.length; vi++) {
+                            const acc = slot[vi]; acc.cnt++;
+                            const x = r[V[vi].c]; if (em(x)) continue;
+                            acc.cn++;
+                            if (acc.st) acc.st.add(fmt(x));
+                            const y = num(x);
+                            if (y === y) { acc.n++; acc.s += y; if (y < acc.mn) acc.mn = y; if (y > acc.mx) acc.mx = y; }
+                        }
+                    }
+                }
+            }
+            if (big) { LD('Menyusun tabel pivot...', 95); await tick(); }
+            const A = (vi, v, k) => {
+                const slot = M.get(k); if (!slot) return null;
+                const a = slot[vi];
+                if (v.a === 'count') return a.cnt;
+                if (v.a === 'cnt') return a.cn;
+                if (v.a === 'cd') return a.st ? a.st.size : 0;
+                if (v.a === 'sum') return a.s;
+                if (v.a === 'avg') return a.n ? a.s / a.n : null;
+                if (v.a === 'min') return a.n ? a.mn : null;
+                if (v.a === 'max') return a.n ? a.mx : null;
+                return null;
             },
-                val = (v, x, y) => { const a = A(v, g(x, y)); if (a == null || v.s === 'n') return a; const d = A(v, v.s === 'tot' ? g('', '') : v.s === 'row' ? g(x, '') : g('', y)); return d ? a / d : null },
-                F = (v, x) => x == null ? '' : (v.s === 'n' ? x : x * 100).toLocaleString('id', { maximumFractionDigits: +o.dec }) + (v.s === 'n' ? '' : '%'),
+                val = (vi, v, x, y) => { const a = A(vi, v, x + S2 + y); if (a == null || v.s === 'n') return a; const d = A(vi, v, v.s === 'tot' ? S2 : v.s === 'row' ? x + S2 : S2 + y); return d ? a / d : null },
                 cmp = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }),
-                so = o.sort, lab = so === 'az' ? 1 : so === 'za' ? -1 : 0, dir = so === 'va' ? -1 : 1, nv = x => val(V[0], x, '') ?? 0;
+                so = o.sort, lab = so === 'az' ? 1 : so === 'za' ? -1 : 0, dir = so === 'va' ? -1 : 1, nv = x => val(0, V[0], x, '') ?? 0;
             let rks = [...rp.keys()].sort((a, b) => {
                 const A1 = rp.get(a), B1 = rp.get(b);
                 if (lab) { for (let i = 0; i < A1.length; i++) { const c = cmp(A1[i], B1[i]); if (c) return c * lab } return 0 }
                 if (R.length > 1 && A1[0] !== B1[0]) return (nv('S' + B1[0]) - nv('S' + A1[0])) * dir || cmp(A1[0], B1[0]);
                 return (nv('R' + b) - nv('R' + a)) * dir || cmp(a, b)
             });
-            if (rks.length > 5000) rks = rks.slice(0, 5000);
             let cks = [...cp.keys()].sort((a, b) => { const A1 = cp.get(a), B1 = cp.get(b); for (let i = 0; i < A1.length; i++) { const c = cmp(A1[i], B1[i]); if (c) return c } return 0 }); if (cks.length > 200) cks = cks.slice(0, 200);
-            const leaves = [...cks.flatMap(ck => V.map(v => [ck, v])), ...(o.tc && Cc.length ? V.map(v => ['', v]) : [])], nR = Math.max(R.length, 1), sub = R.length > 1 && o.sub,
-                mk = (x, l, c) => ({ l, c, v: leaves.map(([y, v]) => val(v, x, y)) }), out = []; let pl = [];
-            rks.forEach((rk, i) => {
-                const L = rp.get(rk); if (sub && i && L[0] !== pl[0]) out.push(mk('S' + pl[0], ['Subtotal ' + pl[0]], 'tot'));
-                out.push(mk('R' + rk, L.map((x, j) => pl.slice(0, j + 1).join(SEP) === L.slice(0, j + 1).join(SEP) ? '' : x), '')); pl = L
-            });
-            if (sub && pl.length) out.push(mk('S' + pl[0], ['Subtotal ' + pl[0]], 'tot'));
-            if (o.tr) out.push(mk('', ['Total'], 'tot'));
-            const hr = V.map(() => [1 / 0, -1 / 0]); if (o.heat) out.forEach(r => { if (!r.c) leaves.forEach(([y, v], li) => { const x = r.v[li]; if (x != null && (y !== '' || !Cc.length)) { const q = hr[V.indexOf(v)]; if (x < q[0]) q[0] = x; if (x > q[1]) q[1] = x } }) });
+            const leaves = [...cks.flatMap(ck => V.map((v, vi) => [ck, v, vi])), ...(o.tc && Cc.length ? V.map((v, vi) => ['', v, vi]) : [])], nR = Math.max(R.length, 1), sub = R.length > 1 && o.sub,
+                mk = (x, l, fullL, c) => ({ l, fullL, c, v: leaves.map(([y, v, vi]) => val(vi, v, x, y)) }), out = []; let pl = [];
+            for (let i = 0; i < rks.length; i++) {
+                const rk = rks[i], L = rp.get(rk);
+                if (sub && i && L[0] !== pl[0]) out.push(mk('S' + pl[0], ['Subtotal ' + pl[0]], ['Subtotal ' + pl[0]], 'tot'));
+                out.push(mk('R' + rk, L.map((x, j) => pl.slice(0, j + 1).join(SEP) === L.slice(0, j + 1).join(SEP) ? '' : x), L, ''));
+                pl = L;
+            }
+            if (sub && pl.length) out.push(mk('S' + pl[0], ['Subtotal ' + pl[0]], ['Subtotal ' + pl[0]], 'tot'));
+            if (o.tr) out.push(mk('', ['Total'], ['Total'], 'tot'));
+            const hr = V.map(() => [1 / 0, -1 / 0]);
+            if (o.heat) for (const r of out) { if (!r.c) leaves.forEach(([y, v, vi], li) => { const x = r.v[li]; if (x != null && (y !== '' || !Cc.length)) { const q = hr[vi]; if (x < q[0]) q[0] = x; if (x > q[1]) q[1] = x } }) }
             const vn = v => AG.find(a => a[0] === v.a)[1] + ' ' + v.c + (v.s !== 'n' ? ' (' + SA.find(a => a[0] === v.s)[1] + ')' : ''); let H = '';
             for (let l = 0; l <= Cc.length; l++) {
                 H += '<tr>'; if (!l) H += Array.from({ length: nR }, (_, j) => `<th rowspan="${Cc.length + 1}">${esc(R[j] ? R[j].c : '')}</th>`).join('');
@@ -1095,11 +1238,24 @@
                 }
                 else H += leaves.map(([y, v]) => `<th>${esc(vn(v))}</th>`).join(''); H += '</tr>'
             }
-            const B = out.map(r => `<tr class="${r.c}">` + Array.from({ length: nR }, (_, j) => `<td>${esc(r.l[j] ?? '')}</td>`).join('') + leaves.map(([y, v], li) => {
-                const x = r.v[li], q = hr[V.indexOf(v)], t = y === '' && Cc.length ? ' tot' : ''; let st = '';
+            PV = { H, out, leaves, nR, Cc, V, hr, o: { ...o }, rowCnt, rksCnt: rks.length, page: 0 };
+            if (big) LX();
+            pvRender();
+        }
+        function pvRender() {
+            if (!PV) return;
+            const { H, out, leaves, nR, Cc, hr, o, rowCnt, rksCnt } = PV;
+            const F = (v, x) => x == null ? '' : (v.s === 'n' ? x : x * 100).toLocaleString('id', { maximumFractionDigits: +o.dec }) + (v.s === 'n' ? '' : '%');
+            const PS = +$('#pps').value || 500, tp = Math.max(1, Math.ceil(out.length / PS));
+            PV.page = Math.min(PV.page, tp - 1);
+            const s = PV.page * PS, slice = out.slice(s, s + PS);
+            const B = slice.map((r, ri) => `<tr class="${r.c}">` + Array.from({ length: nR }, (_, j) => `<td>${esc((!ri && !r.c ? r.fullL[j] : r.l[j]) ?? '')}</td>`).join('') + leaves.map(([y, v, vi], li) => {
+                const x = r.v[li], q = hr[vi], t = y === '' && Cc.length ? ' tot' : ''; let st = '';
                 if (o.heat && !r.c && !t && x != null && q[1] > q[0]) st = ` style="background:color-mix(in srgb,var(--ac) ${Math.round((x - q[0]) / (q[1] - q[0]) * 55)}%,transparent)"`; return `<td class="n${t}"${st}${x == null ? '' : ` data-v="${v.s === 'n' ? x : x * 100}"`}>${F(v, x)}</td>`
             }).join('') + '</tr>').join('');
-            $('#gt').innerHTML = '<thead>' + H + '</thead><tbody>' + B + '</tbody>'; $('#pinfo').textContent = `${rows.length.toLocaleString('id')} baris data → ${rks.length.toLocaleString('id')} baris pivot`
+            $('#gt').innerHTML = '<thead>' + H + '</thead><tbody>' + B + '</tbody>';
+            $('#ppi').textContent = `Hal ${PV.page + 1}/${tp}`;
+            $('#pinfo').textContent = `${rowCnt.toLocaleString('id')} baris data → ${rksCnt.toLocaleString('id')} baris pivot`;
         }
         function copyPv() { const t = [...$('#gt').rows].map(r => [...r.cells].flatMap(c => [c.textContent.trim(), ...Array(Math.max(0, c.colSpan - 1)).fill('')]).join('\t')).join('\n'), ok = () => alert('Pivot disalin. Tempel ke Excel/Sheets.'); try { navigator.clipboard.writeText(t).then(ok, () => fb(t, ok)) } catch { fb(t, ok) } }
         function copyTSV(rows, cols) {
@@ -1107,7 +1263,7 @@
             const ok = () => alert(`${rows.length} baris disalin. Tempel langsung ke Excel/Sheets.`); try { navigator.clipboard.writeText(t).then(ok, () => fb(t, ok)) } catch { fb(t, ok) }
         }
         function fb(t, ok) { const a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); ok() } catch { alert('Gagal menyalin') } a.remove() }
-        $('#f').onchange = e => e.target.files[0] && load(e.target.files[0]); $('#jf').onchange = e => e.target.files[0] && loadMaster(e.target.files[0]); $('#sheet').onchange = e => use(e.target.value);
+        $('#f').onchange = e => e.target.files[0] && load(e.target.files[0]); $('#jf').onchange = e => e.target.files.length && loadMasters([...e.target.files]); $('#sheet').onchange = e => use(e.target.value);
         const dr = $('#drop');['dragover', 'dragenter'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); dr.classList.add('on') }));
         ['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); dr.classList.remove('on') }));
         document.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) load(f) }); dr.onclick = () => $('#f').click();
